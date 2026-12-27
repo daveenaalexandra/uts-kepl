@@ -10,7 +10,7 @@ class TaskController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['data' => $request->user()->tasks()->latest()->get()]);
+        return response()->json(['data' => $request->user()->tasks()->with('pin')->latest()->get()]);
     }
 
     public function store(Request $request): JsonResponse
@@ -41,7 +41,12 @@ class TaskController extends Controller
             'status' => ['sometimes', 'in:pending,done'],
             'due_date' => ['sometimes', 'nullable', 'date'],
         ]);
-        $task->update($data);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($task, $data) {
+            $task->update($data);
+            if ($task->status === 'done') {
+                $task->pin()->delete();
+            }
+        });
         return response()->json(['message' => 'Tugas diperbarui', 'data' => $task->refresh()]);
     }
 

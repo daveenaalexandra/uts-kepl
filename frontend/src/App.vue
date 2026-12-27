@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import api from './lib/api'
 
 const token = ref(localStorage.getItem('uts_token') || '')
@@ -88,6 +88,20 @@ async function deleteTask(task) {
   } catch (e) { error.value = messageFrom(e) }
 }
 
+// AC6: tugas tersemat tampil paling atas; urutan lain tetap seperti dari API.
+const sortedTasks = computed(() =>
+  [...tasks.value].sort((a, b) => Number(Boolean(b.pin)) - Number(Boolean(a.pin)))
+)
+
+async function togglePin(task) {
+  error.value = ''; success.value = ''
+  try {
+    if (task.pin) await api.delete(`/tasks/${task.id}/pin`)
+    else await api.post(`/tasks/${task.id}/pin`)
+    await loadTasks()
+  } catch (e) { error.value = e.response?.data?.errors?.pin?.[0] || messageFrom(e) }
+}
+
 function clearSession() {
   localStorage.removeItem('uts_token')
   token.value = ''; user.value = null; tasks.value = []
@@ -135,12 +149,13 @@ onMounted(loadTasks)
       <section class="card">
         <h2>Daftar tugas ({{ tasks.length }})</h2>
         <p v-if="tasks.length === 0">Belum ada tugas. Tambahkan tugas pertama kamu.</p>
-        <article v-for="task in tasks" :key="task.id" class="task">
+        <article v-for="task in sortedTasks" :key="task.id" class="task">
           <div><strong :class="{ crossed: task.status === 'done' }">{{ task.title }}</strong>
+            <span v-if="task.pin" class="badge">📌 Tersemat</span>
             <p>{{ task.description || 'Tanpa deskripsi' }}</p>
             <small>Status: {{ task.status }} <span v-if="task.due_date"> | Tenggat: {{ task.due_date.slice(0, 10) }}</span></small>
           </div>
-          <div class="actions"><button class="small" @click="toggleTask(task)">{{ task.status === 'done' ? 'Batal selesai' : 'Selesai' }}</button><button class="small" @click="editTask(task)">Edit</button><button class="small danger" @click="deleteTask(task)">Hapus</button></div>
+          <div class="actions"><button class="small" @click="togglePin(task)">{{ task.pin ? 'Lepas pin' : 'Pin' }}</button><button class="small" @click="toggleTask(task)">{{ task.status === 'done' ? 'Batal selesai' : 'Selesai' }}</button><button class="small" @click="editTask(task)">Edit</button><button class="small danger" @click="deleteTask(task)">Hapus</button></div>
         </article>
       </section>
     </template>
@@ -158,4 +173,5 @@ button.small{padding:8px 10px;font-size:12px}button.danger{background:#bd3535}bu
 .task p{margin:6px 0;color:#4e6073}.task small{color:#64748b}.actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.crossed{text-decoration:line-through;color:#6c7b8c}
 .alert{padding:12px 15px;border-radius:8px;margin:10px 0}.error{background:#fee4e2;color:#9c2622}.success{background:#dcfce7;color:#166534}
 @media(max-width:630px){.task{display:block}.actions{margin-top:12px}}
+.badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#fff4d6;color:#8a5a00;font-size:12px;font-weight:600}
 </style>
