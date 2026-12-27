@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: UTS Todo API - Fitur Pin Tugas
+  version: 1.1.0
+  description: Kontrak endpoint fitur pin tugas. Semua endpoint butuh token Bearer dari /api/login.
+servers:
+  - url: http://localhost:28080/api
+    description: Pengujian lokal P11b (Nginx)
+  - url: http://localhost:28000/api
+    description: Pengujian lokal P11b (Laravel)
+  - url: http://localhost:8080/api
+    description: Lewat Nginx frontend (docker compose)
+  - url: http://localhost:8000/api
+    description: Langsung ke backend
+security:
+  - bearerAuth: []
+paths:
+  /tasks:
+    get:
+      summary: Daftar tugas milik pengguna (kini memuat field pin)
+      responses:
+        '200':
+          description: Daftar tugas, terbaru lebih dulu.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /tasks/{id}/pin:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID tugas milik pengguna yang sedang login.
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      summary: Sematkan tugas
+      description: |
+        Aturan: maksimal 3 tugas tersemat per pengguna; tugas berstatus done tidak bisa
+        disematkan; menyematkan tugas yang sudah tersemat tidak memakai slot baru.
+      responses:
+        '201':
+          description: Tugas berhasil disematkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PinResponse'
+        '200':
+          description: Tugas sudah tersemat sebelumnya; tidak ada perubahan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PinResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Melanggar aturan bisnis (sudah 3 pin, atau tugas sudah selesai).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              examples:
+                batas:
+                  value:
+                    message: Maksimal 3 tugas dapat disematkan.
+                    errors:
+                      pin: [Maksimal 3 tugas dapat disematkan.]
+                selesai:
+                  value:
+                    message: Tugas yang sudah selesai tidak dapat disematkan.
+                    errors:
+                      pin: [Tugas yang sudah selesai tidak dapat disematkan.]
+    delete:
+      summary: Lepas pin tugas
+      description: Idempoten. Melepas pin dari tugas yang tidak tersemat tetap 200.
+      responses:
+        '200':
+          description: Pin dilepas (atau memang tidak tersemat).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    example: Pin dilepas.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthenticated:
+      description: Token tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Unauthenticated.
+    NotFound:
+      description: Tugas tidak ada atau milik pengguna lain.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+  schemas:
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Pin:
+      type: object
+      required: [id, user_id, task_id, created_at]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        task_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    PinResponse:
+      type: object
+      required: [message, data]
+      properties:
+        message:
+          type: string
+          example: Tugas disematkan.
+        data:
+          $ref: '#/components/schemas/Pin'
+    Task:
+      type: object
+      required: [id, title, status]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, done]
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        pin:
+          description: Objek pin jika tugas tersemat, null jika tidak.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Pin'
