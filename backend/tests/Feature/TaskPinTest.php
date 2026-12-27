@@ -31,4 +31,40 @@ class TaskPinTest extends TestCase
         $this->assertDatabaseCount('task_pins', 3);
         $this->assertDatabaseMissing('task_pins', ['task_id' => $keempat->id]);
     }
+
+    public function test_tugas_selesai_tidak_bisa_dipin(): void
+    {
+        $user = User::factory()->create();
+        $task = $user->tasks()->create(['title' => 'Sudah beres', 'status' => 'done']);
+
+        $this->postJson("/api/tasks/{$task->id}/pin", [], $this->bearer($user))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('pin');
+
+        $this->assertDatabaseCount('task_pins', 0);
+    }
+
+    public function test_pin_ulang_tidak_memakai_slot_baru(): void
+    {
+        $user = User::factory()->create();
+        $task = $user->tasks()->create(['title' => 'Penting']);
+        $headers = $this->bearer($user);
+
+        $this->postJson("/api/tasks/{$task->id}/pin", [], $headers)->assertCreated();
+        $this->postJson("/api/tasks/{$task->id}/pin", [], $headers)->assertOk();
+
+        $this->assertDatabaseCount('task_pins', 1);
+    }
+
+    public function test_tidak_bisa_pin_tugas_milik_orang_lain(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $task = $owner->tasks()->create(['title' => 'Milik owner']);
+
+        $this->postJson("/api/tasks/{$task->id}/pin", [], $this->bearer($other))
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('task_pins', 0);
+    }
 }
