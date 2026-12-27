@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class TaskController extends Controller
 {
@@ -23,6 +24,12 @@ class TaskController extends Controller
         ]);
 
         $task = $request->user()->tasks()->create($data);
+        Log::info('task.created', [
+            'actor' => 'user:'.$request->user()->id,
+            'action' => 'create_task',
+            'reason' => 'user_request',
+            'task_id' => $task->id,
+        ]);
         return response()->json(['message' => 'Tugas dibuat', 'data' => $task], 201);
     }
 
@@ -49,6 +56,12 @@ class TaskController extends Controller
     {
         $task = $request->user()->tasks()->findOrFail($id);
         $task->delete();
+        Log::info('task.deleted', [
+            'actor' => 'user:'.$request->user()->id,
+            'action' => 'delete_task',
+            'reason' => 'user_request',
+            'task_id' => $id,
+        ]);
         return response()->json(['message' => 'Tugas dihapus']);
     }
 }
