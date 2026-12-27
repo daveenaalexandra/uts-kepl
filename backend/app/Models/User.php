@@ -24,4 +24,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Task::class);
     }
+
+    public function pins(): HasMany
+    {
+        return $this->hasMany(TaskPin::class);
+    }
 }
