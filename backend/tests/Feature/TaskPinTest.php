@@ -67,4 +67,30 @@ class TaskPinTest extends TestCase
 
         $this->assertDatabaseCount('task_pins', 0);
     }
+
+    public function test_menyelesaikan_tugas_melepas_pin(): void
+    {
+        $user = User::factory()->create();
+        $task = $user->tasks()->create(['title' => 'Akan selesai']);
+        TaskPin::create(['user_id' => $user->id, 'task_id' => $task->id]);
+
+        $this->patchJson("/api/tasks/{$task->id}", ['status' => 'done'], $this->bearer($user))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('task_pins', ['task_id' => $task->id]);
+    }
+
+    public function test_daftar_tugas_memuat_pin(): void
+    {
+        $user = User::factory()->create();
+        $pinned = $user->tasks()->create(['title' => 'Tersemat']);
+        $user->tasks()->create(['title' => 'Biasa']);
+        TaskPin::create(['user_id' => $user->id, 'task_id' => $pinned->id]);
+
+        $response = $this->getJson('/api/tasks', $this->bearer($user))->assertOk();
+        $byTitle = collect($response->json('data'))->keyBy('title');
+
+        $this->assertSame($pinned->id, $byTitle['Tersemat']['pin']['task_id']);
+        $this->assertNull($byTitle['Biasa']['pin']);
+    }
 }
