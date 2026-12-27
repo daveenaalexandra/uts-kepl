@@ -17,6 +17,7 @@ security:
 paths:
   /tasks:
     get:
+      operationId: listTasks
       summary: Daftar tugas milik pengguna (kini memuat field pin)
       responses:
         '200':
@@ -43,6 +44,7 @@ paths:
           type: integer
           minimum: 1
     post:
+      operationId: pinTask
       summary: Sematkan tugas
       description: |
         Aturan: maksimal 3 tugas tersemat per pengguna; tugas berstatus done tidak bisa
@@ -82,6 +84,7 @@ paths:
                     errors:
                       pin: [Tugas yang sudah selesai tidak dapat disematkan.]
     delete:
+      operationId: unpinTask
       summary: Lepas pin tugas
       description: Idempoten. Melepas pin dari tugas yang tidak tersemat tetap 200.
       responses:
@@ -186,6 +189,8 @@ components:
           nullable: true
         pin:
           description: Objek pin jika tugas tersemat, null jika tidak.
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: '#/components/schemas/Pin'
+            - type: object
+              nullable: true
+              enum: [null]
