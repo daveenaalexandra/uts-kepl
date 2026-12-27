@@ -1,0 +1,12 @@
+groups:
+  - name: uts-kepl
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Layanan {{ $labels.service }} tidak merespons"
+          description: "Pemeriksaan HTTP ke {{ $labels.instance }} gagal terus-menerus selama lebih dari 30 detik."
+          tindakan_pertama: "Jalankan `docker compose ps`, lalu `docker compose logs --tail 50 {{ $labels.service }}`. Jika container berstatus Exited, jalankan `docker compose start {{ $labels.service }}`."
