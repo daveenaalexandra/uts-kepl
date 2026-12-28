@@ -1,13 +1,12 @@
-# Tahap 1: build Vue.js menjadi file statis.
-FROM node:22-alpine AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
-
-# Tahap 2: sajikan hasil build via Nginx.
-FROM nginx:stable-alpine AS runtime
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS runtime
+COPY --chown=root:root docker/nginx.conf /etc/nginx/nginx.conf
+COPY --from=build --chown=root:root /app/dist/ /usr/share/nginx/html/
+USER nginx
+EXPOSE 8080
+ENTRYPOINT ["nginx","-g","daemon off;"]

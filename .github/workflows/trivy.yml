@@ -1,0 +1,21 @@
+name: P12 Trivy
+on:
+  push:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Trivy for both runtime images (CRITICAL,HIGH, --ignore-unfixed)
+        run: |
+          docker build -t kepl-p12-backend:1 backend
+          docker build -t kepl-p12-frontend:1 frontend
+          python3 ops/trivy_p12.py

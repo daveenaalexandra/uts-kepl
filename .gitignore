@@ -10,3 +10,15 @@
 /frontend/node_modules/
 /frontend/dist/
 .DS_Store
+
+# Rahasia lokal, kunci dan laporan mentah
+.env
+.env.*
+!.env.example
+!.env.testing.example
+*.key
+*.pem
+auth.json
+.npmrc
+trivy-*.json
+gitleaks*.json

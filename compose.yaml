@@ -1,57 +1,61 @@
 services:
   database:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: todo_app
       MYSQL_USER: todo_user
-      MYSQL_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di .env akar proyek}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di .env akar proyek}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD wajib diisi}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
-      interval: 10s
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 30s
-
+      retries: 30
+      start_period: 25s
+    networks: [default]
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    build: ./backend
+    image: kepl-p12-backend:1
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     environment:
       APP_NAME: UTS Todo
-      APP_ENV: local
-      APP_DEBUG: "true" # demonstrasi lokal; wajib false untuk publik/produksi
-      APP_KEY: ${APP_KEY:?isi APP_KEY di .env akar proyek}
-      APP_URL: http://localhost:8080
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi}
+      APP_URL: http://127.0.0.1:8080
       LOG_CHANNEL: stderr
       DB_CONNECTION: mysql
       DB_HOST: database
       DB_PORT: 3306
       DB_DATABASE: todo_app
       DB_USERNAME: todo_user
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi}
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
     depends_on:
       database:
         condition: service_healthy
-    ports:
-      - "8000:80"
-
+    networks: [web, default]
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
+    build: ./frontend
+    image: kepl-p12-frontend:1
     restart: unless-stopped
-    depends_on:
-      - backend
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    depends_on: [backend]
     ports:
-      - "8080:80"
-
+      - "127.0.0.1:8080:8080"
+    networks: [web]
+networks:
+  web: {}
+  default: {}
 volumes:
   mysql_data:
